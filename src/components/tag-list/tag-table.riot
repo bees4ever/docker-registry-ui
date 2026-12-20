@@ -52,6 +52,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
             Tag
           </th>
           <th class="architectures">Arch</th>
+          <th class="vulnerabilities" if="{ props.scannerEnabled }" title="Vulnerabilities found by Trivy">Vulns</th>
           <th class="show-tag-history" if="{ props.showTagHistory }">History</th>
           <th
             class="remove-tag { state.toDelete.size > 0 && !state.singleDeleteAction ? 'delete' : '' }"
@@ -109,6 +110,14 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
           <td class="architectures">
             <architectures image="{ image }"></architectures>
           </td>
+          <td class="vulnerabilities" if="{ props.scannerEnabled }">
+            <vuln-badge
+              image="{ image }"
+              result="{ props.scanResults && props.scanResults.get(image.tag) }"
+              registry-url="{ props.registryUrl }"
+              on-notify="{ props.onNotify }"
+            ></vuln-badge>
+          </td>
           <td class="show-tag-history" if="{ props.showTagHistory }">
             <tag-history-button image="{ image }"></tag-history-button>
           </td>
@@ -137,6 +146,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
     import TagHistoryButton from './tag-history-button.riot';
     import RemoveImage from './remove-image.riot';
     import Architectures from './architectures.riot';
+    import VulnBadge from '../scanner/vuln-badge.riot';
     import { matchSearch } from '../search-bar.riot';
     import ConfirmDeleteImage from '../dialogs/confirm-delete-image.riot';
     const ACTION_CHECK_TO_DELETE = 'CHECK';
@@ -154,6 +164,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
         TagHistoryButton,
         ConfirmDeleteImage,
         Architectures,
+        VulnBadge,
       },
       onBeforeMount(props) {
         this.state = {
@@ -286,6 +297,10 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
     export { ACTION_CHECK_TO_DELETE, ACTION_UNCHECK_TO_DELETE, ACTION_DELETE_IMAGE };
   </script>
   <style>
+    tag-table table th.vulnerabilities,
+    tag-table table td.vulnerabilities {
+      text-align: center;
+    }
     tag-table table th.architectures {
       text-align: center;
     }

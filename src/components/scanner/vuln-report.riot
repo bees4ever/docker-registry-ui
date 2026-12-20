@@ -1,0 +1,208 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Trivy vulnerability report of one tag.
+-->
+<vuln-report>
+  <material-card class="header">
+    <div class="material-card-title-action">
+      <material-button
+        text-color="var(--neutral-text)"
+        color="inherit"
+        waves-color="var(--hover-background)"
+        waves-center="true"
+        href="{ router.taglist(props.image) }"
+        icon
+      >
+        <i class="material-icons">arrow_back</i>
+      </material-button>
+      <h2>
+        Vulnerabilities of { props.image }:{ props.tag }
+        <div class="source-hint" if="{ state.result }">
+          { state.result.os || 'unknown OS' } · scanned { formatDate(state.result.scannedAt) }
+        </div>
+        <div class="item-count" if="{ state.result }">
+          { filtered().length } of { state.result.vulnerabilities?.length || 0 } shown
+        </div>
+      </h2>
+      <material-button
+        text-color="var(--neutral-text)"
+        color="inherit"
+        waves-color="var(--hover-background)"
+        waves-center="true"
+        title="Rescan this tag"
+        onClick="{ rescan }"
+        icon
+      >
+        <i class="material-icons">refresh</i>
+      </material-button>
+    </div>
+  </material-card>
+  <div if="{ state.loading }" class="spinner-wrapper">
+    <material-spinner></material-spinner>
+  </div>
+  <material-card if="{ state.error }" class="message">
+    <p>{ state.error }</p>
+  </material-card>
+  <material-card if="{ state.result && state.result.status !== 'ok' }" class="message">
+    <h3>Scan failed</h3>
+    <pre>{ state.result.error }</pre>
+  </material-card>
+  <material-card if="{ state.result && state.result.status === 'ok' }" class="filters">
+    <label each="{ sev in SEVERITIES }" class="filter { sev }">
+      <input
+        type="checkbox"
+        checked="{ state.show[sev] }"
+        onchange="{ () => toggle(sev) }"
+      />
+      { sev } ({ state.result.counts[sev] })
+    </label>
+    <label class="filter">
+      <input
+        type="checkbox"
+        checked="{ state.fixedOnly }"
+        onchange="{ toggleFixed }"
+      />
+      only with fix
+    </label>
+  </material-card>
+  <material-card if="{ state.result && state.result.status === 'ok' && filtered().length > 0 }" class="vulns">
+    <table style="border: none">
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>ID</th>
+          <th>Package</th>
+          <th>Installed</th>
+          <th>Fixed in</th>
+          <th>Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr each="{ v in filtered() }">
+          <td><span class="sev { v.severity.toLowerCase() }">{ v.severity }</span></td>
+          <td>
+            <a if="{ v.primaryUrl }" href="{ v.primaryUrl }" target="_blank" rel="noopener noreferrer">{ v.id }</a>
+            <span if="{ !v.primaryUrl }">{ v.id }</span>
+          </td>
+          <td title="{ v.target }">{ v.pkgName }</td>
+          <td>{ v.installedVersion }</td>
+          <td>{ v.fixedVersion || '–' }</td>
+          <td class="title">{ v.title }</td>
+        </tr>
+      </tbody>
+    </table>
+  </material-card>
+  <material-card if="{ state.result && state.result.status === 'ok' && filtered().length === 0 }" class="message">
+    <p>No vulnerabilities match the current filter.</p>
+  </material-card>
+  <script>
+    import router from '../../scripts/router';
+    import { SEVERITIES, getResult, triggerScan, formatDate } from '../../scripts/scanner';
+
+    const ORDER = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, UNKNOWN: 4 };
+
+    export default {
+      onBeforeMount() {
+        this.state = {
+          loading: true,
+          show: { critical: true, high: true, medium: true, low: false, unknown: false },
+          fixedOnly: false,
+        };
+      },
+      onMounted() {
+        this.load();
+      },
+      async load() {
+        try {
+          const result = await getResult(this.props.registryUrl, this.props.image, this.props.tag);
+          (result.vulnerabilities || []).sort(
+            (a, b) => (ORDER[a.severity] ?? 9) - (ORDER[b.severity] ?? 9) || a.id.localeCompare(b.id),
+          );
+          this.update({ result, loading: false, error: undefined });
+        } catch (e) {
+          this.update({
+            loading: false,
+            error:
+              e.status === 404 ? 'This tag has not been scanned yet. Use the refresh button to scan it.' : e.message,
+          });
+        }
+      },
+      filtered() {
+        const vulns = (this.state.result && this.state.result.vulnerabilities) || [];
+        return vulns.filter(
+          (v) => this.state.show[(v.severity || 'unknown').toLowerCase()] && (!this.state.fixedOnly || v.fixedVersion),
+        );
+      },
+      toggle(sev) {
+        this.state.show[sev] = !this.state.show[sev];
+        this.update();
+      },
+      toggleFixed() {
+        this.update({ fixedOnly: !this.state.fixedOnly });
+      },
+      async rescan() {
+        try {
+          await triggerScan(this.props.registryUrl, [{ repo: this.props.image, tag: this.props.tag }]);
+          this.props.onNotify('Rescan queued. Reload this page in a moment.');
+        } catch (e) {
+          this.props.onNotify(e.message, true);
+        }
+      },
+      router,
+      SEVERITIES,
+      formatDate,
+    };
+  </script>
+  <style>
+    :host .material-card-title-action h2 {
+      flex-grow: 1;
+    }
+    :host material-card.message,
+    :host material-card.filters {
+      padding: 0.5em 1em;
+    }
+    :host .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1em;
+    }
+    :host .filter {
+      text-transform: capitalize;
+      cursor: pointer;
+      user-select: none;
+    }
+    :host material-card.vulns table th,
+    :host material-card.vulns table td {
+      text-align: left;
+    }
+    :host td.title {
+      white-space: normal;
+      max-width: 40em;
+    }
+    :host .sev {
+      border-radius: 0.75em;
+      padding: 0.1em 0.5em;
+      font-size: 0.8em;
+      font-weight: bold;
+      color: #fff;
+      background: #757575;
+    }
+    :host .sev.critical {
+      background: #b71c1c;
+    }
+    :host .sev.high {
+      background: #e65100;
+    }
+    :host .sev.medium {
+      background: #f9a825;
+      color: #212121;
+    }
+    :host .sev.low {
+      background: #607d8b;
+    }
+    :host pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</vuln-report>

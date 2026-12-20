@@ -6,6 +6,8 @@ on:
 
 jobs:
   build:
+    # Upstream Docker Hub publishing; forks publish to GHCR via ghcr.yml.
+    if: github.repository == 'Joxit/docker-registry-ui'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v2

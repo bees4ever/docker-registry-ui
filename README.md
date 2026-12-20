@@ -1,5 +1,7 @@
 # Docker Registry User Interface
 
+> **Fork:** this fork adds scheduled vulnerability scanning with Trivy. See [scanner/README.md](scanner/README.md). Images: `ghcr.io/bees4ever/docker-registry-ui` and `ghcr.io/bees4ever/docker-registry-ui-scanner`.
+
 [![Stars](https://img.shields.io/github/stars/joxit/docker-registry-ui.svg?logo=github&maxAge=86400)](https://github.com/Joxit/docker-registry-ui/stargazers)
 [![Pulls](https://img.shields.io/docker/pulls/joxit/docker-registry-ui.svg?maxAge=86400)](https://hub.docker.com/r/joxit/docker-registry-ui)
 [![Sponsor](https://joxit.dev/images/sponsor.svg)](https://github.com/sponsors/Joxit)

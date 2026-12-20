@@ -61,6 +61,8 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
     tags-per-page="{ props.tagsPerPage }"
     is-registry-secured="{ props.isRegistrySecured }"
     on-image-deleted="{ () => state.reload() }"
+    scanner-enabled="{ props.scannerEnabled }"
+    scan-results="{ state.scanResults }"
   >
   </tag-table>
 
@@ -76,6 +78,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
     import Pagination from './pagination.riot';
     import TagTable from './tag-table.riot';
     import router from '../../scripts/router';
+    import { getResults } from '../../scripts/scanner';
     import { getTagComparator, taglistOrderParser } from '../../scripts/taglist-order';
 
     export default {
@@ -105,8 +108,17 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
         window.requestAnimationFrame(this.onResize);
         this.tagComparator = getTagComparator(props.taglistOrder);
       },
+      loadScanResults(props) {
+        if (!props.scannerEnabled) {
+          return;
+        }
+        getResults(props.registryUrl, props.image)
+          .then((scanResults) => this.update({ scanResults }))
+          .catch((e) => console.warn('Scanner results unavailable:', e.message));
+      },
       display(props, state) {
         state.reload = () => setTimeout(() => this.display(props, state), 1000);
+        this.loadScanResults(props);
         state.tags = [];
         const self = this;
         const oReq = new Http({

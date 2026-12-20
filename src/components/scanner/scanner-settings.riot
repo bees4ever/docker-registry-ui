@@ -1,0 +1,214 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Settings and status of the Trivy scanner service.
+-->
+<scanner-settings>
+  <material-card class="header">
+    <div class="material-card-title-action">
+      <material-button
+        text-color="var(--neutral-text)"
+        color="inherit"
+        waves-color="var(--hover-background)"
+        waves-center="true"
+        href="{ router.home() }"
+        icon
+      >
+        <i class="material-icons">arrow_back</i>
+      </material-button>
+      <h2>
+        Vulnerability scanning
+        <div class="source-hint">Images are scanned with Trivy</div>
+      </h2>
+    </div>
+  </material-card>
+  <div if="{ !state.status && !state.error }" class="spinner-wrapper">
+    <material-spinner></material-spinner>
+  </div>
+  <material-card if="{ state.error }" class="panel">
+    <p>{ state.error }</p>
+  </material-card>
+
+  <material-card if="{ state.status }" class="panel">
+    <h3>Schedule</h3>
+    <form
+      onsubmit="{ save }"
+    >
+      <label class="row">
+        <input
+          type="checkbox"
+          name="enabled"
+          checked="{ state.form.enabled }"
+          onchange="{ onEnabled }"
+        />
+        Scan all images automatically
+      </label>
+      <label class="row">
+        Every
+        <select
+          name="interval"
+          onchange="{ onInterval }"
+          disabled="{ !state.form.enabled }"
+        >
+          <option
+            each="{ opt in intervals() }"
+            value="{ opt.minutes }"
+            selected="{ opt.minutes === state.form.intervalMinutes }"
+          >
+            { opt.label }
+          </option>
+        </select>
+      </label>
+      <label class="row">
+        <input
+          type="checkbox"
+          name="ignoreUnfixed"
+          checked="{ state.form.ignoreUnfixed }"
+          onchange="{ onUnfixed }"
+        />
+        Ignore vulnerabilities without a fix
+      </label>
+      <div class="row actions">
+        <material-button color="var(--accent-text)" text-color="#fff" waves-color="#fff" onClick="{ save }">
+          Save
+        </material-button>
+        <material-button
+          color="inherit"
+          text-color="var(--accent-text)"
+          waves-color="var(--hover-background)"
+          onClick="{ scanAll }"
+        >
+          Scan all now
+        </material-button>
+      </div>
+    </form>
+  </material-card>
+
+  <material-card if="{ state.status }" class="panel">
+    <h3>Status</h3>
+    <p if="{ state.status.active }">
+      <b>Running</b> ({ state.status.active.trigger }): { state.status.active.done } / { state.status.active.total }
+      <span if="{ state.status.active.current }">
+        – { state.status.active.current.repo }:{ state.status.active.current.tag }
+      </span>
+    </p>
+    <p if="{ !state.status.active }">Idle.</p>
+    <p if="{ state.status.queued > 0 }">{ state.status.queued } job(s) queued.</p>
+    <p>Next scheduled run: { state.status.nextRun ? formatDate(state.status.nextRun) : 'not scheduled' }</p>
+    <table if="{ state.status.runs.length > 0 }" style="border: none">
+      <thead>
+        <tr>
+          <th>Started</th>
+          <th>Trigger</th>
+          <th>Images</th>
+          <th>Failed</th>
+          <th>Finished</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr each="{ run in state.status.runs }">
+          <td>{ formatDate(run.startedAt) }</td>
+          <td>{ run.trigger }</td>
+          <td>{ run.scanned } / { run.total }</td>
+          <td>{ run.failed }</td>
+          <td title="{ run.error }">
+            { run.finishedAt ? formatDate(run.finishedAt) : 'running' }{ run.error ? ' ⚠' : '' }
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </material-card>
+  <script>
+    import router from '../../scripts/router';
+    import { getStatus, saveSettings, triggerScan, formatDate } from '../../scripts/scanner';
+
+    const INTERVALS = [
+      { minutes: 60, label: '1 hour' },
+      { minutes: 180, label: '3 hours' },
+      { minutes: 360, label: '6 hours' },
+      { minutes: 720, label: '12 hours' },
+      { minutes: 1440, label: '1 day' },
+      { minutes: 10080, label: '1 week' },
+    ];
+
+    export default {
+      onBeforeMount() {
+        this.state = { form: {} };
+      },
+      onMounted() {
+        this.refresh();
+        this.timer = setInterval(() => this.refresh(), 5000);
+      },
+      onUnmounted() {
+        clearInterval(this.timer);
+      },
+      async refresh() {
+        try {
+          const status = await getStatus(this.props.registryUrl);
+          const form = this.state.dirty ? this.state.form : { ...status.settings };
+          this.update({ status, form, error: undefined });
+        } catch (e) {
+          this.update({ error: `Scanner not reachable: ${e.message}` });
+        }
+      },
+      intervals() {
+        const current = this.state.form.intervalMinutes;
+        if (current && !INTERVALS.find((i) => i.minutes === current)) {
+          return [...INTERVALS, { minutes: current, label: `${current} minutes` }];
+        }
+        return INTERVALS;
+      },
+      onEnabled(e) {
+        this.update({ form: { ...this.state.form, enabled: e.target.checked }, dirty: true });
+      },
+      onInterval(e) {
+        this.update({ form: { ...this.state.form, intervalMinutes: parseInt(e.target.value, 10) }, dirty: true });
+      },
+      onUnfixed(e) {
+        this.update({ form: { ...this.state.form, ignoreUnfixed: e.target.checked }, dirty: true });
+      },
+      async save(e) {
+        if (e && e.preventDefault) {
+          e.preventDefault();
+        }
+        try {
+          await saveSettings(this.props.registryUrl, this.state.form);
+          this.state.dirty = false;
+          this.props.onNotify('Scanner settings saved.');
+          this.refresh();
+        } catch (err) {
+          this.props.onNotify(err.message, true);
+        }
+      },
+      async scanAll() {
+        try {
+          await triggerScan(this.props.registryUrl);
+          this.props.onNotify('Full scan queued.');
+          this.refresh();
+        } catch (err) {
+          this.props.onNotify(err.message, true);
+        }
+      },
+      router,
+      formatDate,
+    };
+  </script>
+  <style>
+    :host material-card.panel {
+      padding: 0.5em 1.5em 1em;
+    }
+    :host .row {
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+      margin: 0.75em 0;
+    }
+    :host select {
+      padding: 0.25em;
+      background: var(--background);
+      color: var(--primary-text);
+    }
+    :host .actions {
+      gap: 1em;
+    }
+  </style>
+</scanner-settings>

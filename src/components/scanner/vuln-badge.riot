@@ -1,0 +1,127 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Vulnerability summary of one tag, from the Trivy scanner service.
+-->
+<vuln-badge>
+  <a if="{ props.result && props.result.status === 'ok' }" href="{ reportUrl() }" class="badges" title="{ title() }">
+    <span each="{ sev in visible(props.result.counts) }" class="badge { sev }"
+      >{ props.result.counts[sev] }{ sev[0].toUpperCase() }</span
+    >
+    <span if="{ visible(props.result.counts).length === 0 }" class="badge clean">
+      <i class="material-icons">verified_user</i>
+    </span>
+    <span if="{ isStale() }" class="stale" title="The tag now points to another image; rescan pending.">
+      <i class="material-icons">update</i>
+    </span>
+  </a>
+  <a
+    if="{ props.result && props.result.status !== 'ok' }"
+    href="{ reportUrl() }"
+    class="badges"
+    title="Scan failed: { props.result.error }"
+  >
+    <span class="badge error"><i class="material-icons">error_outline</i></span>
+  </a>
+  <span if="{ !props.result }" class="not-scanned" title="Not scanned yet">
+    <material-button
+      text-color="var(--neutral-text)"
+      color="inherit"
+      waves-color="var(--hover-background)"
+      waves-center="true"
+      title="Scan this tag now"
+      onClick="{ scanNow }"
+      icon
+    >
+      <i class="material-icons">{ state.queued ? 'hourglass_top' : 'security' }</i>
+    </material-button>
+  </span>
+  <script>
+    import router from '../../scripts/router';
+    import { SEVERITIES, triggerScan, formatDate } from '../../scripts/scanner';
+
+    export default {
+      onMounted(props) {
+        props.image.on('content-digest', () => this.update());
+      },
+      // Keep the column narrow: critical and high, or else the next severity found.
+      visible(counts) {
+        if (!counts) {
+          return [];
+        }
+        const top = ['critical', 'high'].filter((sev) => counts[sev] > 0);
+        if (top.length > 0) {
+          return top;
+        }
+        const next = ['medium', 'low'].find((sev) => counts[sev] > 0);
+        return next ? [next] : [];
+      },
+      isStale() {
+        const digest = this.props.image.contentDigest;
+        return digest && this.props.result && this.props.result.digest && digest !== this.props.result.digest;
+      },
+      title() {
+        const c = this.props.result.counts;
+        return (
+          SEVERITIES.map((s) => `${s}: ${c[s]}`).join(', ') + `\nScanned ${formatDate(this.props.result.scannedAt)}`
+        );
+      },
+      reportUrl() {
+        return router.scanReport(this.props.image.name, this.props.image.tag);
+      },
+      async scanNow() {
+        try {
+          await triggerScan(this.props.registryUrl, [{ repo: this.props.image.name, tag: this.props.image.tag }]);
+          this.update({ queued: true });
+          this.props.onNotify(`Scan of ${this.props.image.name}:${this.props.image.tag} queued.`);
+        } catch (e) {
+          this.props.onNotify(e.message, true);
+        }
+      },
+    };
+  </script>
+  <style>
+    :host .badges {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      gap: 0.25em;
+      align-items: center;
+      text-decoration: none;
+    }
+    :host .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 0.75em;
+      padding: 0.1em 0.5em;
+      font-size: 0.8em;
+      font-weight: bold;
+      color: #fff;
+      line-height: 1.5em;
+    }
+    :host .badge i.material-icons {
+      font-size: 1.2em;
+    }
+    :host .badge.critical {
+      background: #b71c1c;
+    }
+    :host .badge.high {
+      background: #e65100;
+    }
+    :host .badge.medium {
+      background: #f9a825;
+      color: #212121;
+    }
+    :host .badge.low {
+      background: #607d8b;
+    }
+    :host .badge.clean {
+      background: #2e7d32;
+    }
+    :host .badge.error {
+      background: #757575;
+    }
+    :host .stale i.material-icons {
+      font-size: 1.1em;
+      color: var(--neutral-text);
+    }
+  </style>
+</vuln-badge>

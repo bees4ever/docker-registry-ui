@@ -27,6 +27,18 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
       </span>
       <div class="menu">
         <search-bar on-search="{ onSearch }"></search-bar>
+        <material-button
+          if="{ truthy(props.scannerEnabled) }"
+          class="scanner-link"
+          title="Vulnerability scanning"
+          href="{ router.scanner() }"
+          color="inherit"
+          text-color="var(--header-text)"
+          waves-center="true"
+          icon
+        >
+          <i class="material-icons">security</i>
+        </material-button>
         <dialogs-menu
           if="{props.singleRegistry !== 'true'}"
           on-notify="{ notifySnackbar }"
@@ -85,6 +97,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
           taglist-order="{ props.taglistOrder }"
           tags-per-page="{ props.tagsPerPage }"
           is-registry-secured="{ truthy(props.isRegistrySecured) }"
+          scanner-enabled="{ truthy(props.scannerEnabled) }"
         ></tag-list>
       </route>
       <route path="{baseRoute}taghistory/(.*)">
@@ -101,6 +114,17 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
           use-control-cache-header="{ truthy(props.useControlCacheHeader) }"
           is-registry-secured="{ truthy(props.isRegistrySecured) }"
         ></tag-history>
+      </route>
+      <route if="{ truthy(props.scannerEnabled) }" path="{baseRoute}scanner">
+        <scanner-settings registry-url="{ state.registryUrl }" on-notify="{ notifySnackbar }"></scanner-settings>
+      </route>
+      <route if="{ truthy(props.scannerEnabled) }" path="{baseRoute}scanreport/(.*)">
+        <vuln-report
+          registry-url="{ state.registryUrl }"
+          image="{ router.getScanReportImage() }"
+          tag="{ router.getScanReportTag() }"
+          on-notify="{ notifySnackbar }"
+        ></vuln-report>
       </route>
     </router>
     <registry-authentication
@@ -151,6 +175,8 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
     import SearchBar from './search-bar.riot';
     import ErrorPage from './error-page.riot';
     import VersionNotification from './version-notification.riot';
+    import ScannerSettings from './scanner/scanner-settings.riot';
+    import VulnReport from './scanner/vuln-report.riot';
     import { stripHttps, getRegistryServers, setRegistryServers, truthy, falsy, stringToArray } from '../scripts/utils';
     import router from '../scripts/router';
     import { loadTheme } from '../scripts/theme';
@@ -166,6 +192,8 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
         Route,
         ErrorPage,
         VersionNotification,
+        ScannerSettings,
+        VulnReport,
       },
       onUpdated(props, state) {
         state.snackbarIsError = false;
@@ -314,6 +342,10 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
     }
     material-footer .material-footer-logo {
       color: var(--footer-text);
+    }
+
+    material-navbar .menu .scanner-link {
+      align-self: center;
     }
 
     material-switch i {
