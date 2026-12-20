@@ -73,6 +73,18 @@ export default {
   getTagHistoryImage() {
     return getCurrentRoute().replace(/^.*(#!)?\/?taghistory\/image\/(.*)\/tag\/(.*)\/?$/, '$2');
   },
+  scanReport(image, tag) {
+    return `${baseUrl({ page: null })}#!/scanreport/image/${image}/tag/${tag}`;
+  },
+  getScanReportImage() {
+    return getCurrentRoute().replace(/^.*(#!)?\/?scanreport\/image\/(.*)\/tag\/(.*)\/?$/, '$2');
+  },
+  getScanReportTag() {
+    return getCurrentRoute().replace(/^.*(#!)?\/?scanreport\/image\/(.*)\/tag\/(.*)\/?$/, '$3');
+  },
+  scanner() {
+    return `${baseUrl({ page: null })}#!/scanner`;
+  },
   getTagHistoryTag() {
     return getCurrentRoute().replace(/^.*(#!)?\/?taghistory\/image\/(.*)\/tag\/(.*)\/?$/, '$3');
   },

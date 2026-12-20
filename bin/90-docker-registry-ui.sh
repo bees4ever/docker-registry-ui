@@ -21,6 +21,14 @@ sed -i "s~\${TAGLIST_PAGE_SIZE}~${TAGLIST_PAGE_SIZE}~" index.html
 sed -i "s~\${REGISTRY_SECURED}~${REGISTRY_SECURED}~" index.html
 sed -i "s~\${ENABLE_VERSION_NOTIFICATION}~${ENABLE_VERSION_NOTIFICATION}~" index.html
 
+if [ -n "${SCANNER_URL}" ] ; then
+  sed -i "s~\${SCANNER_ENABLED}~true~" index.html
+  sed -i "s,\${SCANNER_URL},${SCANNER_URL%/}," /etc/nginx/conf.d/default.conf
+  sed -i "s,#s,," /etc/nginx/conf.d/default.conf
+else
+  sed -i "s~\${SCANNER_ENABLED}~false~" index.html
+fi
+
 grep -o 'THEME[A-Z_]*' index.html | while read e; do
   sed -i "s~\${$e}~$(printenv $e)~" index.html
 done
